@@ -6,7 +6,7 @@
  * Zephyr LoRa API.  Chip-specific features that the SX126x native driver
  * provides via sx126x_ext.h are not available here:
  *
- *   hwGetCurrentRSSI()    — returns -80 dBm sentinel (no hardware path)
+ *   hwGetCurrentRSSI()    — reads REG_LR_RSSIVALUE via SX1276ReadRssi()
  *   hwIsReceiving()       — always false (no preamble/header IRQ exposed)
  *   hwSetRxBoost()        — no-op (SX127x has no RX boost register)
  *   hwResetAGC()          — no-op (loramac-node manages AGC internally)
@@ -18,6 +18,11 @@
 #include "SX127xRadio.h"
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/lora.h>
+
+/* SX1276ReadRssi() is in the loramac-node sx1276.c translation unit.
+ * MODEM_LORA = 1 reads REG_LR_RSSIVALUE and applies the HF/LF offset
+ * (-157 or -164 dBm) based on the current channel frequency. */
+extern "C" int16_t SX1276ReadRssi(int modem);
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(sx127x_radio, CONFIG_ZEPHCORE_LORA_LOG_LEVEL);
@@ -70,11 +75,10 @@ int SX127xRadio::hwSendAsync(uint8_t *buf, uint32_t len,
 
 int16_t SX127xRadio::hwGetCurrentRSSI()
 {
-	/* SX127x loramac-node driver does not expose an instantaneous RSSI
-	 * function via the standard Zephyr API.  Return a plausible noise-floor
-	 * sentinel so LoRaRadioBase::triggerNoiseFloorCalibrate() converges
-	 * to a reasonable value rather than being seeded with garbage. */
-	return -80;
+	/* Read REG_LR_RSSIVALUE (0x1A) via loramac-node's SX1276ReadRssi().
+	 * Valid during continuous RX; called only from the maintenance tick
+	 * while the radio is idle-listening.  MODEM_LORA = 1. */
+	return SX1276ReadRssi(1);
 }
 
 bool SX127xRadio::hwIsReceiving()
