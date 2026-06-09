@@ -215,9 +215,10 @@
 	status = "okay";
 };
 
-&reg1 {
-	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
-};
+/* reg1 left at the nRF52840 DTSI default (LDO).
+ * Enabling DCDC mode causes a brownout reset on first boot from the Adafruit
+ * bootloader because the bootloader leaves DCDCEN=0 before jumping to the app;
+ * the immediate cold-switch to DCDC collapses the rail before the kernel starts. */
 
 &adc {
 	status = "okay";
