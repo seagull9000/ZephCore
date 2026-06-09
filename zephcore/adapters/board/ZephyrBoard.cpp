@@ -13,11 +13,18 @@
 
 #if defined(CONFIG_SOC_SERIES_NRF52)
 #include <hal/nrf_power.h>
-/* Adafruit bootloader GPREGRET magic values */
-#define BOOTLOADER_DFU_SERIAL_MAGIC 0x4e  /* Enter serial DFU mode (CDC only) */
-#define BOOTLOADER_DFU_UF2_MAGIC    0x57  /* Enter UF2 mass storage mode (CDC + MSC) */
-#define BOOTLOADER_DFU_OTA_MAGIC    0xA8  /* Enter BLE OTA DFU mode */
-#define NRF52_GPREGRET 1
+
+/* Clear any DFU magic left by the previous session at the earliest possible
+ * point.  main() also calls clearBootloaderMagic(), but if a SYS_INIT hook
+ * crashes before main() the device resets with GPREGRET still set, causing
+ * the Adafruit bootloader to re-enter DFU mode on every subsequent boot. */
+static int gpregret_clear_early(void)
+{
+	nrf_power_gpregret_set(NRF_POWER, 0, 0x00);
+	nrf_power_gpregret_set(NRF_POWER, 1, 0x00);
+	return 0;
+}
+SYS_INIT(gpregret_clear_early, PRE_KERNEL_1, 0);
 #endif
 
 /* LoRa TX activity LED (optional — defined per-board via DT alias) */
